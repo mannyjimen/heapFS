@@ -30,7 +30,6 @@ void FileSystem::mkdir(const std::string& path) {
         if (!currentDir->directories.count(nextDir)) {
             std::unique_ptr<Directory> newDir = std::make_unique<Directory>(nextDir);
 
-            //check
             currentDir->directories[nextDir] = std::move(newDir);
             currentDir->dirAndFileNames.insert(nextDir);
         }
@@ -49,7 +48,6 @@ void FileSystem::addContentToFile(const std::string& filePath, const std::string
 
     if (!dir->files.count(fileName)) {
         std::unique_ptr<File> newFile = std::make_unique<File>(fileName);
-        //check
         dir->files[fileName] = std::move(newFile);
         dir->dirAndFileNames.insert(fileName);
     }
