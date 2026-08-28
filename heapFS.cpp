@@ -38,6 +38,18 @@ void FileSystem::mkdir(const std::string& path) {
     }
 }
 
+void FileSystem::mv(const std::string& sourcePath, const std::string& destinationPath) {
+    std::stringstream parsedPath = parsePath(sourcePath);
+
+    Directory* parentDir = getParentDirectory(parsedPath);
+    if (parentDir == nullptr) {
+        std::cout << "Invalid source path: " << sourcePath << "\n";
+        return;
+    }
+
+    //we have our parentDir, we have access to the unique_ptr of the object we want to move. 
+}
+
 void FileSystem::addContentToFile(const std::string& filePath, const std::string& content) {
     std::stringstream parsedPath = parsePath(filePath);
 
@@ -74,6 +86,10 @@ Directory* FileSystem::getLastDirectory(std::stringstream& parsedPath) const {
     while (parsedPath >> nextDir) {
         // we are at the directory that contains the file we want to write to.
         if (!currentDir->directories.count(nextDir)) {
+            if (!currentDir->files.count(nextDir)) {
+                return nullptr;
+            }
+
             parsedPath = std::stringstream(nextDir);
             return currentDir;
         }
@@ -86,6 +102,31 @@ Directory* FileSystem::getLastDirectory(std::stringstream& parsedPath) const {
     return currentDir;
 }
 
+Directory* FileSystem::getParentDirectory(std::stringstream& parsedPath) const {
+    Directory* currentDir = root.get();
+    Directory* prevDir = currentDir;
+
+    std::string nextDir;
+
+    while (parsedPath >> nextDir) {
+        //nextDir is fileName
+        if (!currentDir->directories.count(nextDir)) {
+            if (!currentDir->files.count(nextDir)) {
+                return nullptr;
+            }
+
+            parsedPath = std::stringstream(nextDir);
+            return currentDir;
+        }
+
+        prevDir = currentDir;
+        currentDir = currentDir->directories.at(nextDir).get();
+    }
+
+    parsedPath = std::stringstream(currentDir->name);
+    return prevDir;
+}
+
 std::stringstream FileSystem::parsePath(std::string path) const {
     removeForwardSlashes(path);
     std::stringstream ss(path);
@@ -96,6 +137,15 @@ inline void FileSystem::removeForwardSlashes(std::string& path) const {
     std::replace(path.begin(), path.end(), '/', ' ');
 }
 
+void FileSystem::printDirInfo(Directory* dir) const {
+    std::cout << "Directory Name: " << dir->name << "\n";
+    std::cout << "All directory files/directories: " << "\n";
+    
+    for (auto name : dir->dirAndFileNames) {
+        std::cout << name << "\n";
+    }
+}
+
 void printVec(const std::vector<std::string>& vec) {
     std::cout << "{ ";
     for (auto s: vec) {
@@ -103,11 +153,11 @@ void printVec(const std::vector<std::string>& vec) {
     }
     std::cout << "}\n";
 }
+
 int main() {
     FileSystem fs;
-    printVec(fs.ls("/"));
     fs.mkdir("/a/b/c");
+    fs.mkdir("/a/b/c/j/f");
     fs.addContentToFile("/a/b/c/d", "hello");
-    printVec(fs.ls("/"));
-    std::cout << fs.readContentFromFile("/a/b/c/d") << "\n";
+    fs.mv("a/b/c/j/f", "");
 }
