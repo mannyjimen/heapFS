@@ -38,22 +38,75 @@ void FileSystem::mkdir(const std::string& path) {
     }
 }
 
+void moveDirectory(Directory* sourceDir, std::string& sourceDirName, Directory* destDir, std::string& newDirName) {
+    destDir->directories[newDirName] = std::move(sourceDir->directories.at(sourceDirName));
+    sourceDir->directories.erase(sourceDirName);
+    sourceDir->dirAndFileNames.erase(sourceDirName);
+    destDir->dirAndFileNames.insert(newDirName);
+}
+
+void moveFile(Directory* sourceDir, std::string& sourceFileName, Directory* destDir, std::string& newFileName) {
+    destDir->files[newFileName] = std::move(sourceDir->files.at(sourceFileName));
+    sourceDir->files.erase(sourceFileName);
+    sourceDir->dirAndFileNames.erase(sourceFileName);
+    destDir->dirAndFileNames.insert(newFileName);
+}
+
+void moveItem(Directory* sourceDir, std::string& sourceItemName, Directory* destDir, std::string& newItemName) {
+    if (sourceDir->directories.count(sourceItemName)) {
+        moveDirectory(sourceDir, sourceItemName, destDir, newItemName);
+    } else {
+        moveFile(sourceDir, sourceItemName, destDir, newItemName);
+    }
+}
+
 void FileSystem::mv(const std::string& sourcePath, const std::string& destinationPath) {
     std::stringstream parsedPath = parsePath(sourcePath);
 
-    Directory* parentDir = getParentDirectory(parsedPath);
-    if (parentDir == nullptr) {
+    Directory* sourceParentDir = getParentDirectory(parsedPath);
+    if (sourceParentDir == nullptr) {
         std::cout << "Invalid source path: " << sourcePath << "\n";
         return;
     }
 
-    //we have our parentDir, we have access to the unique_ptr of the object we want to move. 
+    std::string sourceItemName;
+    parsedPath >> sourceItemName;
+
+    // we have our parentDir, we have access to the unique_ptr of the object we want to move. 
+    // now, lets check the status of our item at the destinationPath
+    parsedPath = parsePath(destinationPath);
+    Directory* destParentDir = getParentDirectory(parsedPath);
+    
+    if (destParentDir == nullptr) {
+        std::cout << "Invalid destination path: " << destinationPath << "\n";
+        return;
+    }
+
+    //now we can find out what our destinationPath is
+    //parsedPath has our LAST dir or file name
+
+    std::string destItemName;
+    parsedPath >> destItemName;
+
+    //we are moving source item to destination DIRECTORY
+    if (destParentDir->directories.count(destItemName)) {
+        Directory* destDir = destParentDir->directories.at(destItemName).get();
+        moveItem(sourceParentDir, sourceItemName, destDir, sourceItemName);
+    } 
+    // we are overwriting existing file/dir OR creating new file/dir
+    else {
+        moveItem(sourceParentDir, sourceItemName, destParentDir, destItemName);
+    }
 }
 
 void FileSystem::addContentToFile(const std::string& filePath, const std::string& content) {
     std::stringstream parsedPath = parsePath(filePath);
 
     Directory* dir = getLastDirectory(parsedPath);
+    if (dir == nullptr) {
+        std::cout << "Invalid file write path: " << filePath << "\n";
+        return;
+    }
 
     std::string fileName;
     parsedPath >> fileName;
@@ -86,11 +139,14 @@ Directory* FileSystem::getLastDirectory(std::stringstream& parsedPath) const {
     while (parsedPath >> nextDir) {
         // we are at the directory that contains the file we want to write to.
         if (!currentDir->directories.count(nextDir)) {
-            if (!currentDir->files.count(nextDir)) {
+
+            //checking that the current name is the last name in the path
+            std::string fileName = nextDir;
+            if (parsedPath >> nextDir) {
                 return nullptr;
             }
 
-            parsedPath = std::stringstream(nextDir);
+            parsedPath = std::stringstream(fileName);
             return currentDir;
         }
 
@@ -111,10 +167,6 @@ Directory* FileSystem::getParentDirectory(std::stringstream& parsedPath) const {
     while (parsedPath >> nextDir) {
         //nextDir is fileName
         if (!currentDir->directories.count(nextDir)) {
-            if (!currentDir->files.count(nextDir)) {
-                return nullptr;
-            }
-
             parsedPath = std::stringstream(nextDir);
             return currentDir;
         }
@@ -156,8 +208,16 @@ void printVec(const std::vector<std::string>& vec) {
 
 int main() {
     FileSystem fs;
-    fs.mkdir("/a/b/c");
-    fs.mkdir("/a/b/c/j/f");
-    fs.addContentToFile("/a/b/c/d", "hello");
-    fs.mv("a/b/c/j/f", "");
+    fs.mkdir("docs/resumes");
+    fs.mkdir("docs/pictures");
+    fs.addContentToFile("docs/resumes/hello1.pdf", "my name is fred");
+    fs.addContentToFile("docs/pictures/pic.jpeg", "picture of chicken");
+
+    printVec(fs.ls("docs/resumes"));
+    printVec(fs.ls("docs/pictures"));
+
+    fs.mv("docs/resumes/hello1.pdf", "docs/pictures/new_file.pdf");
+
+    printVec(fs.ls("docs/resumes"));
+    printVec(fs.ls("docs/pictures"));
 }
